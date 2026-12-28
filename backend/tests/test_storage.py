@@ -95,10 +95,10 @@ def test_load_demo_data_supports_live_storage(tmp_path):
         '{"start_date": "July 1, 2023", "sec_per_step": 10, "persona_names": ["Klaus Mueller"]}'
     )
     (sim_dir / "movement" / "0.json").write_text(
-        '{"persona": {"Klaus Mueller": {"movement": [10, 20], "pronunciatio": "💬", "description": "walking"}}}'
+        '{"persona": {"Klaus Mueller": {"movement": [10, 20], "pronunciatio": "walking", "description": "walking"}}}'
     )
     (sim_dir / "movement" / "1.json").write_text(
-        '{"persona": {"Klaus Mueller": {"movement": [11, 20], "pronunciatio": "💬", "description": "standing"}}}'
+        '{"persona": {"Klaus Mueller": {"movement": [11, 20], "pronunciatio": "walking", "description": "standing"}}}'
     )
 
     from backend.app.services.storage import load_demo_data

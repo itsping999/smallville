@@ -12,7 +12,9 @@ export default function App() {
 
   let pageContent;
   if (location.pathname.startsWith("/demo/") && params.simCode && params.step) {
-    pageContent = <DemoPage simCode={params.simCode} step={parseInt(params.step, 10)} />;
+    pageContent = (
+      <DemoPage simCode={params.simCode} step={parseInt(params.step, 10)} />
+    );
   } else if (location.pathname.startsWith("/live")) {
     pageContent = <HomePage />;
   } else {
@@ -23,7 +25,7 @@ export default function App() {
     <Suspense
       fallback={
         <div className="page saves-page">
-          <div className="loading">加载中...</div>
+          <div className="loading">Loading...</div>
         </div>
       }
     >
@@ -31,4 +33,3 @@ export default function App() {
     </Suspense>
   );
 }
-

@@ -1,11 +1,19 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import PhaserGame, { type PhaserGameHandle } from "../components/PhaserGame";
 import PersonaStatePage from "./PersonaStatePage";
+import CollapsibleSidebarSection from "../components/CollapsibleSidebarSection";
+import Icon from "../components/Icon";
 import type { DemoData } from "../api";
 import { fetchDemoData, startSimulation } from "../api";
 
-interface Props { simCode: string; step: number; }
-interface PersonaState { description: string; chat: [string, string][] | null; }
+interface Props {
+  simCode: string;
+  step: number;
+}
+interface PersonaState {
+  description: string;
+  chat: [string, string][] | null;
+}
 interface ReplayStats {
   firstStep: number;
   lastStep: number;
@@ -34,7 +42,9 @@ function personaKey(name: string) {
 
 function formatReplayTime(demo: DemoData, movementStep: number) {
   const current = new Date(demo.start_datetime);
-  current.setSeconds(current.getSeconds() + (movementStep - demo.step) * demo.sec_per_step);
+  current.setSeconds(
+    current.getSeconds() + (movementStep - demo.step) * demo.sec_per_step,
+  );
   return current.toLocaleString("en-US", {
     weekday: "long",
     year: "numeric",
@@ -51,7 +61,10 @@ function normalizeMovement(demo: DemoData) {
 
   for (const [rawStep, rawFrame] of Object.entries(demo.all_movement)) {
     const frame = rawFrame as any;
-    const rawPersona = frame?.persona && typeof frame.persona === "object" ? frame.persona : frame;
+    const rawPersona =
+      frame?.persona && typeof frame.persona === "object"
+        ? frame.persona
+        : frame;
     const persona: Record<string, any> = {};
 
     for (const [name, data] of Object.entries(rawPersona || {})) {
@@ -64,7 +77,8 @@ function normalizeMovement(demo: DemoData) {
       persona,
       meta: {
         ...(frame?.meta || {}),
-        curr_time: frame?.meta?.curr_time || formatReplayTime(demo, movementStep),
+        curr_time:
+          frame?.meta?.curr_time || formatReplayTime(demo, movementStep),
       },
     };
   }
@@ -73,9 +87,12 @@ function normalizeMovement(demo: DemoData) {
 }
 
 function summarizeState(state?: PersonaState) {
-  const [rawAction = "", ...locationParts] = (state?.description || "").split("@");
+  const [rawAction = "", ...locationParts] = (state?.description || "").split(
+    "@",
+  );
   const action = rawAction.trim() || "Waiting for the next recorded action";
-  const location = locationParts.join("@").trim() || "Location not reported yet";
+  const location =
+    locationParts.join("@").trim() || "Location not reported yet";
   const chatText = state?.chat?.length
     ? state.chat.map(([who, msg]) => `${who}: ${msg}`).join("\n")
     : "No active conversation";
@@ -83,21 +100,30 @@ function summarizeState(state?: PersonaState) {
   return { action, location, chatText };
 }
 
-function getReplayStats(movementSteps: number[], currentStep: number, fallbackStep: number): ReplayStats {
+function getReplayStats(
+  movementSteps: number[],
+  currentStep: number,
+  fallbackStep: number,
+): ReplayStats {
   const totalFrames = movementSteps.length;
   const firstStep = movementSteps[0] ?? fallbackStep;
   const lastStep = movementSteps[totalFrames - 1] ?? firstStep;
   const exactIndex = movementSteps.indexOf(currentStep);
-  const nextIndex = movementSteps.findIndex((candidate) => candidate > currentStep);
-  const currentIndex = exactIndex >= 0
-    ? exactIndex
-    : nextIndex === -1
-      ? Math.max(0, totalFrames - 1)
-      : Math.max(0, nextIndex - 1);
-  const percent = totalFrames > 1 ? (currentIndex / (totalFrames - 1)) * 100 : 0;
-  const stepPercent = lastStep > firstStep
-    ? ((currentStep - firstStep) / (lastStep - firstStep)) * 100
-    : 0;
+  const nextIndex = movementSteps.findIndex(
+    (candidate) => candidate > currentStep,
+  );
+  const currentIndex =
+    exactIndex >= 0
+      ? exactIndex
+      : nextIndex === -1
+        ? Math.max(0, totalFrames - 1)
+        : Math.max(0, nextIndex - 1);
+  const percent =
+    totalFrames > 1 ? (currentIndex / (totalFrames - 1)) * 100 : 0;
+  const stepPercent =
+    lastStep > firstStep
+      ? ((currentStep - firstStep) / (lastStep - firstStep)) * 100
+      : 0;
 
   return {
     firstStep,
@@ -112,7 +138,9 @@ function getReplayStats(movementSteps: number[], currentStep: number, fallbackSt
 
 export default function DemoPage({ simCode, step }: Props) {
   const [demo, setDemo] = useState<DemoData | null>(null);
-  const [personaStates, setPersonaStates] = useState<Record<string, PersonaState>>({});
+  const [personaStates, setPersonaStates] = useState<
+    Record<string, PersonaState>
+  >({});
   const [error, setError] = useState("");
   const [selectedPersona, setSelectedPersona] = useState<string | null>(null);
   const [hoverTarget, setHoverTarget] = useState<HoverTarget | null>(null);
@@ -124,6 +152,18 @@ export default function DemoPage({ simCode, step }: Props) {
   const [isScrubbing, setIsScrubbing] = useState(false);
   const [isStartingLive, setIsStartingLive] = useState(false);
   const wasPlayingRef = useRef(false);
+  const [openSidebarPanels, setOpenSidebarPanels] = useState({
+    runtime: true,
+    residents: true,
+    activity: false,
+    conversations: false,
+    details: false,
+  });
+  const toggleSidebarPanel = useCallback(
+    (key: keyof typeof openSidebarPanels) =>
+      setOpenSidebarPanels((current) => ({ ...current, [key]: !current[key] })),
+    [],
+  );
 
   const handleStartLiveFromDemo = async () => {
     if (!demo) return;
@@ -134,7 +174,7 @@ export default function DemoPage({ simCode, step }: Props) {
         window.location.href = "/live";
       }, 400);
     } catch (e: any) {
-      alert(`启动实时模拟失败: ${e.message}`);
+      alert(`Failed to start live simulation: ${e.message}`);
       setIsStartingLive(false);
     }
   };
@@ -177,11 +217,16 @@ export default function DemoPage({ simCode, step }: Props) {
   );
 
   const movement = useMemo(() => (demo ? normalizeMovement(demo) : {}), [demo]);
-  const movementSteps = useMemo(() => (
-    demo
-      ? Object.keys(demo.all_movement).map(Number).filter(Number.isFinite).sort((a, b) => a - b)
-      : []
-  ), [demo]);
+  const movementSteps = useMemo(
+    () =>
+      demo
+        ? Object.keys(demo.all_movement)
+            .map(Number)
+            .filter(Number.isFinite)
+            .sort((a, b) => a - b)
+        : [],
+    [demo],
+  );
   const replayStats = useMemo(
     () => getReplayStats(movementSteps, currentStep, step),
     [movementSteps, currentStep, step],
@@ -238,7 +283,11 @@ export default function DemoPage({ simCode, step }: Props) {
   const togglePlay = useCallback(() => {
     setIsPlaying((prev) => {
       const nextPlaying = !prev;
-      if (nextPlaying && movementSteps.length > 0 && currentStep >= (movementSteps[movementSteps.length - 1] ?? currentStep)) {
+      if (
+        nextPlaying &&
+        movementSteps.length > 0 &&
+        currentStep >= (movementSteps[movementSteps.length - 1] ?? currentStep)
+      ) {
         seekToFrame(0);
       }
       return nextPlaying;
@@ -249,7 +298,9 @@ export default function DemoPage({ simCode, step }: Props) {
     return (
       <div className="error-page">
         <h2>Demo not found</h2>
-        <p>Simulation "{simCode}" at step {step} could not be loaded.</p>
+        <p>
+          Simulation "{simCode}" at step {step} could not be loaded.
+        </p>
       </div>
     );
   }
@@ -258,7 +309,10 @@ export default function DemoPage({ simCode, step }: Props) {
 
   const startDate = new Date(demo.start_datetime);
   const dateStr = startDate.toLocaleDateString("en-US", {
-    weekday: "long", year: "numeric", month: "long", day: "numeric",
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
   });
   const displayTime = formatReplayTime(demo, currentStep);
   const latestStates = demo.persona_names.map((p) => ({
@@ -267,176 +321,349 @@ export default function DemoPage({ simCode, step }: Props) {
     avatar: `/static/assets/characters/profile/${p.underscore}.png`,
   }));
 
-  const currentFrameIndex = replayStats.currentFrame > 0 ? replayStats.currentFrame - 1 : 0;
+  const summarizedResidents = latestStates.map((persona) => ({
+    persona,
+    summary: summarizeState(persona.state),
+  }));
+  const recentActivity = summarizedResidents
+    .filter(
+      ({ summary }) =>
+        summary.action !== "Waiting for the next recorded action",
+    )
+    .slice(0, 8);
+  const activeConversations = summarizedResidents.filter(
+    ({ summary }) => summary.chatText !== "No active conversation",
+  );
+
+  const currentFrameIndex =
+    replayStats.currentFrame > 0 ? replayStats.currentFrame - 1 : 0;
 
   return (
     <div className="page workspace-page compact-viewport">
-      <header className="workspace-header">
+      <header className="workspace-header workspace-header--map-layout">
         <div className="workspace-header-left">
           <a href="/" className="back-link">
             ← Back to saves
           </a>
           <span className="mode-pill">Replay demo</span>
           <h1>Smallville</h1>
-          <span className="header-sub-tag">{demo.sim_code.replace(/_/g, " ")}</span>
-        </div>
-
-        <div className="workspace-header-center">
-          <button
-            type="button"
-            className="icon-control"
-            onClick={togglePlay}
-            aria-label={isPlaying ? "Pause replay" : "Play replay"}
-            title={isPlaying ? "Pause replay" : "Play replay"}
-          >
-            <span className={isPlaying ? "pause-icon" : "play-icon"} aria-hidden="true" />
-          </button>
-          <div className="header-time-pill" title={`Started ${dateStr} · Speed x${playSpeed}`}>
-            <span className="time-clock-icon">🕒</span>
-            <span className="time-value">{displayTime}</span>
-          </div>
-          <div
-            className="header-progress-wrap"
-            title={`Recorded frame ${replayStats.currentFrame} / ${replayStats.totalFrames} · Step ${currentStep} (${replayStats.firstStep}-${replayStats.lastStep}) · Drag slider to scrub`}
-          >
-            <div className="header-slider-track-wrap">
-              <div className="header-progress-bar-bg" />
-              <div className="header-progress-bar-fill" style={{ width: `${replayStats.percent}%` }} />
-              <input
-                type="range"
-                className="header-progress-slider"
-                min={0}
-                max={Math.max(0, replayStats.totalFrames - 1)}
-                value={currentFrameIndex}
-                onPointerDown={handleScrubStart}
-                onMouseDown={handleScrubStart}
-                onTouchStart={handleScrubStart}
-                onChange={handleScrubChange}
-                onPointerUp={handleScrubEnd}
-                onMouseUp={handleScrubEnd}
-                onTouchEnd={handleScrubEnd}
-                aria-label="Replay progress scrubber"
-              />
-            </div>
-            <span className="header-progress-text">
-              {replayStats.currentFrame}/{replayStats.totalFrames}
-            </span>
-          </div>
-        </div>
-
-        <div className="workspace-header-right">
-          <button
-            type="button"
-            className="live-switch-pill"
-            onClick={handleStartLiveFromDemo}
-            disabled={isStartingLive}
-            title="以此演示存档启动实时计算仿真"
-          >
-            {isStartingLive ? "启动中..." : "⚡️ 转为实时模拟"}
-          </button>
-          <span className="stat-pill stat-pill--villagers">
-            <strong>{demo.persona_names.length}</strong> Villagers
+          <span className="header-sub-tag">
+            {demo.sim_code.replace(/_/g, " ")}
           </span>
-          <span className="stat-pill stat-pill--step">
-            Step <strong>{currentStep}</strong>
-          </span>
-          <div className="speed-control-pill" title="Playback speed">
-            <span className="speed-icon">⚡</span>
-            <span className="speed-label">Speed</span>
-            <select
-              className="speed-select"
-              value={playSpeed}
-              onChange={(e) => setPlaySpeed(Number(e.target.value))}
-              aria-label="Playback speed"
-            >
-              <option value={0.5}>0.5x</option>
-              <option value={1}>1.0x</option>
-              <option value={2}>2.0x</option>
-              <option value={4}>4.0x</option>
-              <option value={8}>8.0x</option>
-            </select>
-          </div>
         </div>
       </header>
 
-      <main className="workspace-center-stage">
-        <section className="map-window-centered" aria-label="Town map">
-          <PhaserGame
-            ref={phaserGameRef}
-            mode="demo"
-            simCode={demo.sim_code}
-            step={step}
-            personaInitPos={demo.persona_init_pos}
-            allMovement={movement}
-            playSpeed={playSpeed}
-            isPlaying={isPlaying}
-            onPersonaUpdate={onPersonaUpdate}
-            onStepChange={onStepChange}
-          />
-        </section>
-      </main>
+      <div className="workspace-shell">
+        <main className="workspace-map-pane">
+          <section className="map-window-centered" aria-label="Town map">
+            <PhaserGame
+              ref={phaserGameRef}
+              mode="demo"
+              simCode={demo.sim_code}
+              step={step}
+              personaInitPos={demo.persona_init_pos}
+              allMovement={movement}
+              playSpeed={playSpeed}
+              isPlaying={isPlaying}
+              onPersonaUpdate={onPersonaUpdate}
+              onStepChange={onStepChange}
+            />
+          </section>
+        </main>
 
-      <footer className="roster-bottom-dock" aria-label="Town Villagers">
-        <div className="dock-title-tag">
-          <span className="dock-icon">👥</span>
-          <span className="dock-name">Villagers</span>
-          <span className="dock-badge">{latestStates.length}</span>
-        </div>
-        <div className="dock-roster-items">
-          {latestStates.map((p) => {
-            const summary = summarizeState(p.state);
-            const isHovered = hoverTarget?.persona.underscore === p.underscore;
-
-            return (
-              <div
-                key={p.underscore}
-                className={`dock-persona-card ${isHovered ? "active" : ""}`}
-                onMouseEnter={(e) => {
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  if (hideTimerRef.current) {
-                    window.clearTimeout(hideTimerRef.current);
-                    hideTimerRef.current = null;
-                  }
-                  setHoverTarget({
-                    persona: p,
-                    top: rect.top,
-                    centerX: rect.left + rect.width / 2,
-                  });
-                }}
-                onMouseLeave={() => {
-                  hideTimerRef.current = window.setTimeout(() => {
-                    setHoverTarget(null);
-                  }, 120);
-                }}
-                onClick={() => {
-                  setSelectedPersona(p.underscore);
-                  phaserGameRef.current?.focusPersona?.(p.underscore);
-                }}
-                title="Hover for details, click for cognitive state"
+        <aside className="runtime-sidebar" aria-label="System runtime">
+          <CollapsibleSidebarSection
+            sectionId="replay-runtime"
+            kicker="Replay system"
+            title="Runtime status"
+            className="runtime-panel"
+            open={openSidebarPanels.runtime}
+            onToggle={() => toggleSidebarPanel("runtime")}
+            summary={
+              <span
+                className={`runtime-status ${isPlaying ? "running" : "paused"}`}
               >
-                <div className="dock-avatar-wrap">
-                  <img
-                    src={p.avatar}
-                    alt={p.original}
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src = "/static/img/atlas.png";
-                    }}
-                  />
-                  <span className="dock-initials">{p.initial}</span>
-                </div>
-                <div className="dock-persona-info">
-                  <span className="dock-persona-name">{p.original}</span>
-                  <span className="dock-persona-location">
-                    {summary.location !== "Location not reported yet"
-                      ? `📍 ${summary.location}`
-                      : "📍 In town"}
-                  </span>
-                </div>
+                <i aria-hidden="true" /> {isPlaying ? "Replaying" : "Paused"}
+              </span>
+            }
+          >
+            <div
+              className="runtime-clock-card"
+              title={`Started ${dateStr} · Speed x${playSpeed}`}
+            >
+              <span>Town time</span>
+              <strong>{displayTime}</strong>
+              <small>Started · {dateStr}</small>
+            </div>
+
+            <div className="runtime-metrics">
+              <div>
+                <span>Current step</span>
+                <strong>{currentStep}</strong>
               </div>
-            );
-          })}
-        </div>
-      </footer>
+              <div>
+                <span>Frame</span>
+                <strong>
+                  {replayStats.currentFrame}/{replayStats.totalFrames}
+                </strong>
+              </div>
+              <div>
+                <span>Residents</span>
+                <strong>{demo.persona_names.length}</strong>
+              </div>
+            </div>
+
+            <div className="runtime-progress-block">
+              <div className="runtime-progress-label">
+                <span>Progress</span>
+                <strong>{Math.round(replayStats.percent)}%</strong>
+              </div>
+              <div
+                className="header-slider-track-wrap"
+                title={`Recorded frame ${replayStats.currentFrame} / ${replayStats.totalFrames} · Step ${currentStep} (${replayStats.firstStep}-${replayStats.lastStep}) · Drag slider to scrub`}
+              >
+                <div className="header-progress-bar-bg" />
+                <div
+                  className="header-progress-bar-fill"
+                  style={{ width: `${replayStats.percent}%` }}
+                />
+                <input
+                  type="range"
+                  className="header-progress-slider"
+                  min={0}
+                  max={Math.max(0, replayStats.totalFrames - 1)}
+                  value={currentFrameIndex}
+                  onPointerDown={handleScrubStart}
+                  onMouseDown={handleScrubStart}
+                  onTouchStart={handleScrubStart}
+                  onChange={handleScrubChange}
+                  onPointerUp={handleScrubEnd}
+                  onMouseUp={handleScrubEnd}
+                  onTouchEnd={handleScrubEnd}
+                  aria-label="Replay progress scrubber"
+                />
+              </div>
+            </div>
+
+            <div className="runtime-controls">
+              <button
+                type="button"
+                className="runtime-play-button"
+                onClick={togglePlay}
+                aria-label={isPlaying ? "Pause replay" : "Play replay"}
+              >
+                <span
+                  className={isPlaying ? "pause-icon" : "play-icon"}
+                  aria-hidden="true"
+                />
+                {isPlaying ? "Pause replay" : "Resume replay"}
+              </button>
+              <label className="runtime-speed-control" title="Playback speed">
+                <span>Speed</span>
+                <select
+                  className="speed-select"
+                  value={playSpeed}
+                  onChange={(e) => setPlaySpeed(Number(e.target.value))}
+                  aria-label="Playback speed"
+                >
+                  <option value={0.5}>0.5x</option>
+                  <option value={1}>1.0x</option>
+                  <option value={2}>2.0x</option>
+                  <option value={4}>4.0x</option>
+                  <option value={8}>8.0x</option>
+                </select>
+              </label>
+            </div>
+
+            <button
+              type="button"
+              className="live-switch-pill runtime-live-button"
+              onClick={handleStartLiveFromDemo}
+              disabled={isStartingLive}
+              title="Start a live simulation from this replay save"
+            >
+              {isStartingLive ? (
+                "Starting..."
+              ) : (
+                <>
+                  <Icon name="bolt" size={17} /> Switch to live simulation
+                </>
+              )}
+            </button>
+          </CollapsibleSidebarSection>
+
+          <CollapsibleSidebarSection
+            sectionId="replay-residents"
+            kicker="Residents"
+            title="Residents"
+            className="resident-sidebar-section"
+            open={openSidebarPanels.residents}
+            onToggle={() => toggleSidebarPanel("residents")}
+            summary={
+              <span className="sidebar-count">{latestStates.length}</span>
+            }
+          >
+            <p className="sidebar-section-hint">
+              Click to locate. Hover to inspect the current state.
+            </p>
+            <div className="dock-roster-items runtime-roster-items">
+              {latestStates.map((p) => {
+                const summary = summarizeState(p.state);
+                const isHovered =
+                  hoverTarget?.persona.underscore === p.underscore;
+
+                return (
+                  <div
+                    key={p.underscore}
+                    className={`dock-persona-card ${isHovered ? "active" : ""}`}
+                    onMouseEnter={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      if (hideTimerRef.current) {
+                        window.clearTimeout(hideTimerRef.current);
+                        hideTimerRef.current = null;
+                      }
+                      setHoverTarget({
+                        persona: p,
+                        top: rect.top,
+                        centerX: rect.left + rect.width / 2,
+                      });
+                    }}
+                    onMouseLeave={() => {
+                      hideTimerRef.current = window.setTimeout(() => {
+                        setHoverTarget(null);
+                      }, 120);
+                    }}
+                    onClick={() => {
+                      setSelectedPersona(p.underscore);
+                      phaserGameRef.current?.focusPersona?.(p.underscore);
+                    }}
+                    title="Hover for details, click for cognitive state"
+                  >
+                    <div className="dock-avatar-wrap">
+                      <img
+                        src={p.avatar}
+                        alt={p.original}
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).src =
+                            "/static/img/atlas.png";
+                        }}
+                      />
+                      <span className="dock-initials">{p.initial}</span>
+                    </div>
+                    <div className="dock-persona-info">
+                      <span className="dock-persona-name">{p.original}</span>
+                      <span className="dock-persona-location">
+                        <Icon name="pin" size={12} />
+                        {summary.location !== "Location not reported yet"
+                          ? summary.location
+                          : "In town"}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </CollapsibleSidebarSection>
+
+          <CollapsibleSidebarSection
+            sectionId="replay-activity"
+            kicker="Activity"
+            title="World activity"
+            open={openSidebarPanels.activity}
+            onToggle={() => toggleSidebarPanel("activity")}
+            summary={
+              <span className="sidebar-count">{recentActivity.length}</span>
+            }
+          >
+            <div className="sidebar-feed">
+              {recentActivity.length ? (
+                recentActivity.map(({ persona, summary }) => (
+                  <button
+                    type="button"
+                    className="sidebar-feed-row"
+                    key={persona.underscore}
+                    onClick={() =>
+                      phaserGameRef.current?.focusPersona?.(persona.underscore)
+                    }
+                  >
+                    <img src={persona.avatar} alt="" />
+                    <span>
+                      <strong>{persona.original}</strong>
+                      <small>{summary.action}</small>
+                      <em>
+                        <Icon name="pin" size={11} /> {summary.location}
+                      </em>
+                    </span>
+                  </button>
+                ))
+              ) : (
+                <p className="sidebar-empty">
+                  No resident activity in this frame.
+                </p>
+              )}
+            </div>
+          </CollapsibleSidebarSection>
+
+          <CollapsibleSidebarSection
+            sectionId="replay-conversations"
+            kicker="Conversation"
+            title="Current conversations"
+            open={openSidebarPanels.conversations}
+            onToggle={() => toggleSidebarPanel("conversations")}
+            summary={
+              <span className="sidebar-count">
+                {activeConversations.length}
+              </span>
+            }
+          >
+            <div className="sidebar-feed">
+              {activeConversations.length ? (
+                activeConversations.map(({ persona, summary }) => (
+                  <article
+                    className="sidebar-feed-row sidebar-feed-note"
+                    key={persona.underscore}
+                  >
+                    <img src={persona.avatar} alt="" />
+                    <span>
+                      <strong>{persona.original}</strong>
+                      <small>{summary.chatText}</small>
+                    </span>
+                  </article>
+                ))
+              ) : (
+                <p className="sidebar-empty">
+                  No active conversations in this replay frame.
+                </p>
+              )}
+            </div>
+          </CollapsibleSidebarSection>
+
+          <CollapsibleSidebarSection
+            sectionId="replay-details"
+            kicker="Dataset"
+            title="Data details"
+            open={openSidebarPanels.details}
+            onToggle={() => toggleSidebarPanel("details")}
+          >
+            <dl className="sidebar-details">
+              <div>
+                <dt>Step range</dt>
+                <dd>
+                  {replayStats.firstStep}–{replayStats.lastStep}
+                </dd>
+              </div>
+              <div>
+                <dt>Recorded frames</dt>
+                <dd>{replayStats.totalFrames}</dd>
+              </div>
+              <div>
+                <dt>Seconds per step</dt>
+                <dd>{demo.sec_per_step}s</dd>
+              </div>
+            </dl>
+          </CollapsibleSidebarSection>
+        </aside>
+      </div>
 
       {hoverTarget && (
         <div
@@ -444,7 +671,10 @@ export default function DemoPage({ simCode, step }: Props) {
           style={{
             position: "fixed",
             bottom: window.innerHeight - hoverTarget.top + 10,
-            left: Math.max(16, Math.min(window.innerWidth - 376, hoverTarget.centerX - 180)),
+            left: Math.max(
+              16,
+              Math.min(window.innerWidth - 376, hoverTarget.centerX - 180),
+            ),
             zIndex: 9999,
           }}
           onMouseEnter={() => {
@@ -466,19 +696,24 @@ export default function DemoPage({ simCode, step }: Props) {
                     src={hoverTarget.persona.avatar}
                     alt={hoverTarget.persona.original}
                     onError={(e) => {
-                      (e.target as HTMLImageElement).src = "/static/img/atlas.png";
+                      (e.target as HTMLImageElement).src =
+                        "/static/img/atlas.png";
                     }}
                   />
                   <div>
                     <h4>{hoverTarget.persona.original}</h4>
-                    <span className="popover-badge">{hoverTarget.persona.initial}</span>
+                    <span className="popover-badge">
+                      {hoverTarget.persona.initial}
+                    </span>
                   </div>
                   <button
                     type="button"
                     className="state-link"
                     onClick={() => {
                       setSelectedPersona(hoverTarget.persona.underscore);
-                      phaserGameRef.current?.focusPersona?.(hoverTarget.persona.underscore);
+                      phaserGameRef.current?.focusPersona?.(
+                        hoverTarget.persona.underscore,
+                      );
                       setHoverTarget(null);
                     }}
                   >
@@ -492,7 +727,9 @@ export default function DemoPage({ simCode, step }: Props) {
                   </div>
                   <div className="popover-field">
                     <span className="field-label">Location</span>
-                    <p className="field-value location-value">{summary.location}</p>
+                    <p className="field-value location-value">
+                      {summary.location}
+                    </p>
                   </div>
                   <div className="popover-field">
                     <span className="field-label">Conversation</span>

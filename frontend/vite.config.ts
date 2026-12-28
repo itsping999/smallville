@@ -1,8 +1,20 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 
+const EMOJI_PATTERN = /[\p{Extended_Pictographic}\uFE0F\u200D]/gu;
+
+function stripEmojiFromBundle(): Plugin {
+  return {
+    name: "strip-emoji-from-bundle",
+    renderChunk(code) {
+      const stripped = code.replace(EMOJI_PATTERN, "");
+      return stripped === code ? null : { code: stripped, map: null };
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), stripEmojiFromBundle()],
   server: {
     port: 5173,
     proxy: {

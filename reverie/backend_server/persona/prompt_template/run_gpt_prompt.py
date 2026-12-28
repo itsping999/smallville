@@ -789,9 +789,8 @@ def run_gpt_prompt_pronunciatio(action_description, persona, verbose=False):
   
   def __func_clean_up(gpt_response, prompt=""):
     cr = gpt_response.strip()
-    if len(cr) > 3:
-      cr = cr[:3]
-    return cr
+    cr = cr.splitlines()[0].strip()
+    return cr[:32]
 
   def __func_validate(gpt_response, prompt=""): 
     try: 
@@ -802,16 +801,15 @@ def run_gpt_prompt_pronunciatio(action_description, persona, verbose=False):
     return True 
 
   def get_fail_safe(): 
-    fs = "😋"
+    fs = "acting"
     return fs
 
 
   # ChatGPT Plugin ===========================================================
   def __chat_func_clean_up(gpt_response, prompt=""): ############
     cr = gpt_response.strip()
-    if len(cr) > 3:
-      cr = cr[:3]
-    return cr
+    cr = cr.splitlines()[0].strip()
+    return cr[:32]
 
   def __chat_func_validate(gpt_response, prompt=""): ############
     try: 
@@ -829,8 +827,8 @@ def run_gpt_prompt_pronunciatio(action_description, persona, verbose=False):
   prompt_template = "persona/prompt_template/v3_ChatGPT/generate_pronunciatio_v1.txt" ########
   prompt_input = create_prompt_input(action_description)  ########
   prompt = generate_prompt(prompt_input, prompt_template)
-  example_output = "🛁🧖‍♀️" ########
-  special_instruction = "The value for the output must ONLY contain the emojis." ########
+  example_output = "showering" ########
+  special_instruction = "The output must be a short plain-text action label with no emoji or symbols." ########
   fail_safe = get_fail_safe()
   output = ChatGPT_safe_generate_response(prompt, example_output, special_instruction, 3, fail_safe,
                                           __chat_func_validate, __chat_func_clean_up, True)

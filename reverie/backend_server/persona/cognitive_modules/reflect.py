@@ -61,10 +61,10 @@ def generate_action_event_triple(act_desp, persona):
   INPUT: 
     act_desp: the description of the action (e.g., "sleeping")
     persona: The Persona class instance
-  OUTPUT: 
-    a string of emoji that translates action description.
-  EXAMPLE OUTPUT: 
-    "🧈🍞"
+  OUTPUT:
+    an event triple that describes the action and its object.
+  EXAMPLE OUTPUT:
+    ("Isabella", "making", "breakfast")
   """
   if debug: print ("GNS FUNCTION: <generate_action_event_triple>")
   return run_gpt_prompt_event_triple(act_desp, persona)[0]

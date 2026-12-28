@@ -374,7 +374,7 @@ class ReverieServer:
             if getattr(self, "stop_requested", False):
               break
             # <next_tile> is a x,y coordinate. e.g., (58, 9)
-            # <pronunciatio> is an emoji. e.g., "\ud83d\udca4"
+            # <pronunciatio> is a short plain-text action label.
             # <description> is a string description of the movement. e.g., 
             #   writing her next novel (editing her novel) 
             #   @ double studio:double studio:common room:sofa

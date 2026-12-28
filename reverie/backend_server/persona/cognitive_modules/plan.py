@@ -229,27 +229,27 @@ def generate_action_game_object(act_desp, act_address, persona, maze):
 
 def generate_action_pronunciatio(act_desp, persona): 
   """TODO 
-  Given an action description, creates an emoji string description via a few
-  shot prompt. 
+  Given an action description, creates a short plain-text action label via
+  a few-shot prompt.
 
-  Does not really need any information from persona. 
+  Does not really need any information from persona.
 
-  INPUT: 
+  INPUT:
     act_desp: the description of the action (e.g., "sleeping")
     persona: The Persona class instance
-  OUTPUT: 
-    a string of emoji that translates action description.
-  EXAMPLE OUTPUT: 
-    "🧈🍞"
+  OUTPUT:
+    a short plain-text label that describes the action.
+  EXAMPLE OUTPUT:
+    "breakfast"
   """
   if debug: print ("GNS FUNCTION: <generate_action_pronunciatio>")
   try: 
     x = run_gpt_prompt_pronunciatio(act_desp, persona)[0]
   except: 
-    x = "🙂"
+    x = "acting"
 
   if not x: 
-    return "🙂"
+    return "acting"
   return x
 
 
@@ -259,10 +259,10 @@ def generate_action_event_triple(act_desp, persona):
   INPUT: 
     act_desp: the description of the action (e.g., "sleeping")
     persona: The Persona class instance
-  OUTPUT: 
-    a string of emoji that translates action description.
-  EXAMPLE OUTPUT: 
-    "🧈🍞"
+  OUTPUT:
+    an event triple that describes the action and its object.
+  EXAMPLE OUTPUT:
+    ("Isabella", "making", "breakfast")
   """
   if debug: print ("GNS FUNCTION: <generate_action_event_triple>")
   return run_gpt_prompt_event_triple(act_desp, persona)[0]
@@ -897,7 +897,7 @@ def _chat_react(maze, persona, focused_event, reaction_mode, personas):
       chatting_with_buffer = {}
       chatting_with_buffer[init_persona.name] = 800
 
-    act_pronunciatio = "💬" 
+    act_pronunciatio = "chatting"
     act_obj_description = None
     act_obj_pronunciatio = None
     act_obj_event = (None, None, None)
@@ -922,7 +922,7 @@ def _wait_react(persona, reaction_mode):
   chatting_with_buffer = None
   chatting_end_time = None
 
-  act_pronunciatio = "⌛" 
+  act_pronunciatio = "waiting"
   act_obj_description = None
   act_obj_pronunciatio = None
   act_obj_event = (None, None, None)

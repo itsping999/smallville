@@ -689,9 +689,8 @@ def run_gpt_prompt_pronunciatio(action_description, persona, verbose=False):
   
   def __func_clean_up(gpt_response, prompt=""):
     cr = gpt_response.strip()
-    if len(cr) > 3:
-      cr = cr[:3]
-    return cr
+    cr = cr.splitlines()[0].strip()
+    return cr[:32]
 
   def __func_validate(gpt_response, prompt=""): 
     try: 
@@ -702,7 +701,7 @@ def run_gpt_prompt_pronunciatio(action_description, persona, verbose=False):
     return True 
 
   def get_fail_safe(): 
-    fs = "😋"
+    fs = "acting"
     return fs
 
   gpt_param = {"engine": "text-davinci-003", "max_tokens": 15, 

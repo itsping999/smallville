@@ -1,20 +1,18 @@
-generate_pronunciatio_v1.txt
-
-Variables: 
+Variables:
 !<INPUT 0>! -- Action description
 
 <commentblockmarker>###</commentblockmarker>
-Convert an action description to an emoji (important: use three or less emojis).
+Convert an action description to a short plain-text action label of three words or fewer. Use plain English letters only. Do not use emoji, pictographs, symbols, or quotation marks.
 
 Action description: waking up and starting her morning routine (taking a shower)
-Emoji: 🛁🧖‍♀️
+Label: showering
 Action description: having breakfast (making coffee)
-Emoji: ☕️🥐
+Label: cooking breakfast
 Action description: painting (turning on classical music to listen to as she paints)
-Emoji: 🎨🎵
+Label: painting
 Action description: exercising (going for a run)
-Emoji: 🏃‍♀️
+Label: running
 Action description: having breakfast (putting butter on her toast)
-Emoji: 🧈🍞
+Label: eating breakfast
 Action description: !<INPUT 0>!
-Emoji:
+Label:

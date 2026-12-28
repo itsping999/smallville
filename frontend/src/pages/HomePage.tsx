@@ -1,8 +1,16 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import PhaserGame from "../components/PhaserGame";
 import PersonaStatePage from "./PersonaStatePage";
+import CollapsibleSidebarSection from "../components/CollapsibleSidebarSection";
+import Icon from "../components/Icon";
 import type { SimStatus, MovementData, DemoSummary } from "../api";
-import { fetchSimStatus, sendEnvironment, fetchMovement, fetchDemos, stopSimulation } from "../api";
+import {
+  fetchSimStatus,
+  sendEnvironment,
+  fetchMovement,
+  fetchDemos,
+  stopSimulation,
+} from "../api";
 
 interface PersonaState {
   description: string;
@@ -28,9 +36,12 @@ function personaKey(name: string) {
 }
 
 function summarizeState(state?: PersonaState) {
-  const [rawAction = "", ...locationParts] = (state?.description || "").split("@");
+  const [rawAction = "", ...locationParts] = (state?.description || "").split(
+    "@",
+  );
   const action = rawAction.trim() || "Waiting for the next live update";
-  const location = locationParts.join("@").trim() || "Location not reported yet";
+  const location =
+    locationParts.join("@").trim() || "Location not reported yet";
   const chatText = state?.chat?.length
     ? state.chat.map(([who, msg]) => `${who}: ${msg}`).join("\n")
     : "No active conversation";
@@ -41,7 +52,9 @@ function summarizeState(state?: PersonaState) {
 export default function HomePage() {
   const [sim, setSim] = useState<SimStatus | null>(null);
   const [time, setTime] = useState("");
-  const [personaStates, setPersonaStates] = useState<Record<string, PersonaState>>({});
+  const [personaStates, setPersonaStates] = useState<
+    Record<string, PersonaState>
+  >({});
   const [error, setError] = useState("");
   const [demos, setDemos] = useState<DemoSummary[]>([]);
   const [selectedPersona, setSelectedPersona] = useState<string | null>(null);
@@ -51,6 +64,17 @@ export default function HomePage() {
   const [liveStep, setLiveStep] = useState<number | null>(null);
   const [isStopping, setIsStopping] = useState(false);
   const [isStopped, setIsStopped] = useState(false);
+  const [openSidebarPanels, setOpenSidebarPanels] = useState({
+    runtime: true,
+    residents: true,
+    activity: false,
+    conversations: false,
+  });
+  const toggleSidebarPanel = useCallback(
+    (key: keyof typeof openSidebarPanels) =>
+      setOpenSidebarPanels((current) => ({ ...current, [key]: !current[key] })),
+    [],
+  );
 
   const handleStopLive = async () => {
     try {
@@ -58,7 +82,7 @@ export default function HomePage() {
       await stopSimulation();
       setIsStopped(true);
     } catch (e: any) {
-      alert(`停止模拟失败: ${e.message}`);
+      alert(`Failed to stop simulation: ${e.message}`);
     } finally {
       setIsStopping(false);
     }
@@ -70,7 +94,9 @@ export default function HomePage() {
       .then(setSim)
       .catch((e) => {
         setError(e.message);
-        fetchDemos().then(setDemos).catch(() => {});
+        fetchDemos()
+          .then(setDemos)
+          .catch(() => {});
       });
   }, []);
 
@@ -85,29 +111,44 @@ export default function HomePage() {
   }, []);
 
   const doSendEnv = useCallback(
-    (step: number, env: Record<string, { maze: string; x: number; y: number }>) =>
-      sendEnvironment({ step, sim_code: sim!.sim_code, environment: env }),
-    [sim]
+    (
+      step: number,
+      env: Record<string, { maze: string; x: number; y: number }>,
+    ) => sendEnvironment({ step, sim_code: sim!.sim_code, environment: env }),
+    [sim],
   );
 
   const doFetchMovement = useCallback(
     (step: number): Promise<MovementData> => fetchMovement(step, sim!.sim_code),
-    [sim]
+    [sim],
   );
 
   if (error) {
     const demo = demos[0];
     return (
       <div className="error-page">
-        <h2>未检测到正在运行的实时模拟</h2>
-        <p>当前没有在运行中的实时仿真线程。您可以在存档中心选择一个世界模板进行实时计算，或体验离线演示。</p>
-        <div style={{ display: "flex", gap: "12px", justifyContent: "center", marginTop: "16px" }}>
+        <h2>No live simulation is running</h2>
+        <p>
+          There is no active live simulation thread. Choose a world template in
+          Save Center, or try the bundled offline replay.
+        </p>
+        <div
+          style={{
+            display: "flex",
+            gap: "12px",
+            justifyContent: "center",
+            marginTop: "16px",
+          }}
+        >
           <a className="primary-link" href="/">
-            ← 返回存档中心
+            ← Back to Save Center
           </a>
           {demo && (
-            <a className="primary-link" href={`/demo/${demo.sim_code}/${demo.default_step}`}>
-              🎬 体验离线演示
+            <a
+              className="primary-link"
+              href={`/demo/${demo.sim_code}/${demo.default_step}`}
+            >
+              <Icon name="play" size={17} /> Try offline replay
             </a>
           )}
         </div>
@@ -124,133 +165,268 @@ export default function HomePage() {
     initPos[personaKey(p.name)] = [p.x, p.y];
   }
   const displayTime = time || "Waiting for first step...";
-  const liveStatus = isStopped ? "Stopped" : waitingStep ? `Waiting for step ${waitingStep}` : "Live";
-  const handoffStatus = isStopped ? "Stopped" : waitingStep ? "Waiting for Reverie" : "Live handoff";
+  const liveStatus = isStopped
+    ? "Stopped"
+    : waitingStep
+      ? `Waiting for step ${waitingStep}`
+      : "Live";
+  const handoffStatus = isStopped
+    ? "Stopped"
+    : waitingStep
+      ? "Waiting for Reverie"
+      : "Live handoff";
   const latestStates = sim.persona_names.map((p) => ({
     ...p,
     state: personaStates[p.underscore] ?? personaStates[p.original],
     avatar: `/static/assets/characters/profile/${p.underscore}.png`,
   }));
+  const summarizedResidents = latestStates.map((persona) => ({
+    persona,
+    summary: summarizeState(persona.state),
+  }));
+  const recentActivity = summarizedResidents
+    .filter(
+      ({ summary }) => summary.action !== "Waiting for the next live update",
+    )
+    .slice(0, 8);
+  const activeConversations = summarizedResidents.filter(
+    ({ summary }) => summary.chatText !== "No active conversation",
+  );
 
   return (
     <div className="page workspace-page compact-viewport">
-      <header className="workspace-header">
+      <header className="workspace-header workspace-header--map-layout">
         <div className="workspace-header-left">
           <a href="/" className="back-link">
             ← Back to saves
           </a>
           <span className="mode-pill live">Live simulation</span>
           <h1>Smallville</h1>
-          <span className="header-sub-tag">{sim.sim_code.replace(/_/g, " ")}</span>
-        </div>
-
-        <div className="workspace-header-center">
-          <span className={isStopped ? "window-status waiting" : waitingStep ? "window-status waiting" : "window-status live"}>
-            {liveStatus}
+          <span className="header-sub-tag">
+            {sim.sim_code.replace(/_/g, " ")}
           </span>
-          <div className="header-time-pill" title="Live world time">
-            <span className="time-clock-icon">🕒</span>
-            <span className="time-value">{displayTime}</span>
-          </div>
-        </div>
-
-        <div className="workspace-header-right">
-          <span className="stat-pill stat-pill--villagers">
-            <strong>{sim.persona_names.length}</strong> Villagers
-          </span>
-          <span className="stat-pill stat-pill--step">
-            Step <strong>{displayStep}</strong>
-          </span>
-          <span className="stat-pill stat-pill--handoff">
-            Handoff <strong>{handoffStatus}</strong>
-          </span>
-          <button
-            type="button"
-            className="btn-stop-live-header"
-            onClick={handleStopLive}
-            disabled={isStopping || isStopped}
-            title="停止后台实时推演"
-          >
-            {isStopping ? "停止中..." : isStopped ? "已停止" : "⏹️ 停止模拟"}
-          </button>
         </div>
       </header>
 
-      <main className="workspace-center-stage">
-        <section className="map-window-centered" aria-label="Town map">
-          <PhaserGame
-            mode="simulate"
-            simCode={sim.sim_code}
-            step={sim.step}
-            personaInitPos={initPos}
-            onTimeUpdate={onTimeUpdate}
-            onPersonaUpdate={onPersonaUpdate}
-            onStepChange={onLiveStepChange}
-            onWaitingForMovement={setWaitingStep}
-            sendEnvironment={doSendEnv}
-            fetchMovement={doFetchMovement}
-          />
-        </section>
-      </main>
+      <div className="workspace-shell">
+        <main className="workspace-map-pane">
+          <section className="map-window-centered" aria-label="Town map">
+            <PhaserGame
+              mode="simulate"
+              simCode={sim.sim_code}
+              step={sim.step}
+              personaInitPos={initPos}
+              onTimeUpdate={onTimeUpdate}
+              onPersonaUpdate={onPersonaUpdate}
+              onStepChange={onLiveStepChange}
+              onWaitingForMovement={setWaitingStep}
+              sendEnvironment={doSendEnv}
+              fetchMovement={doFetchMovement}
+            />
+          </section>
+        </main>
 
-      <footer className="roster-bottom-dock" aria-label="Town Villagers">
-        <div className="dock-title-tag">
-          <span className="dock-icon">👥</span>
-          <span className="dock-name">Villagers</span>
-          <span className="dock-badge">{latestStates.length}</span>
-        </div>
-        <div className="dock-roster-items">
-          {latestStates.map((p) => {
-            const summary = summarizeState(p.state);
-            const isHovered = hoverTarget?.persona.underscore === p.underscore;
-
-            return (
-              <div
-                key={p.underscore}
-                className={`dock-persona-card ${isHovered ? "active" : ""}`}
-                onMouseEnter={(e) => {
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  if (hideTimerRef.current) {
-                    window.clearTimeout(hideTimerRef.current);
-                    hideTimerRef.current = null;
-                  }
-                  setHoverTarget({
-                    persona: p,
-                    top: rect.top,
-                    centerX: rect.left + rect.width / 2,
-                  });
-                }}
-                onMouseLeave={() => {
-                  hideTimerRef.current = window.setTimeout(() => {
-                    setHoverTarget(null);
-                  }, 120);
-                }}
-                onClick={() => setSelectedPersona(p.underscore)}
-                title="Hover for details, click for cognitive state"
+        <aside className="runtime-sidebar" aria-label="System runtime">
+          <CollapsibleSidebarSection
+            sectionId="live-runtime"
+            kicker="Live system"
+            title="Runtime status"
+            className="runtime-panel"
+            open={openSidebarPanels.runtime}
+            onToggle={() => toggleSidebarPanel("runtime")}
+            summary={
+              <span
+                className={
+                  isStopped || waitingStep
+                    ? "runtime-status paused"
+                    : "runtime-status running"
+                }
               >
-                <div className="dock-avatar-wrap">
-                  <img
-                    src={p.avatar}
-                    alt={p.original}
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src = "/static/img/atlas.png";
-                    }}
-                  />
-                  <span className="dock-initials">{p.initial}</span>
-                </div>
-                <div className="dock-persona-info">
-                  <span className="dock-persona-name">{p.original}</span>
-                  <span className="dock-persona-location">
-                    {summary.location !== "Location not reported yet"
-                      ? `📍 ${summary.location}`
-                      : "📍 In town"}
-                  </span>
-                </div>
+                <i aria-hidden="true" /> {liveStatus}
+              </span>
+            }
+          >
+            <div className="runtime-clock-card" title="Live world time">
+              <span>Town time</span>
+              <strong>{displayTime}</strong>
+              <small>Provided by the background Reverie runtime</small>
+            </div>
+
+            <div className="runtime-metrics">
+              <div>
+                <span>Current step</span>
+                <strong>{displayStep}</strong>
               </div>
-            );
-          })}
-        </div>
-      </footer>
+              <div>
+                <span>Residents</span>
+                <strong>{sim.persona_names.length}</strong>
+              </div>
+              <div>
+                <span>Handoff</span>
+                <strong className="runtime-metric-text">{handoffStatus}</strong>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="btn-stop-live-header runtime-stop-button"
+              onClick={handleStopLive}
+              disabled={isStopping || isStopped}
+              title="Stop the background live simulation"
+            >
+              {isStopping ? (
+                "Stopping..."
+              ) : isStopped ? (
+                "Stopped"
+              ) : (
+                <>
+                  <Icon name="stop" size={16} /> Stop simulation
+                </>
+              )}
+            </button>
+          </CollapsibleSidebarSection>
+
+          <CollapsibleSidebarSection
+            sectionId="live-residents"
+            kicker="Residents"
+            title="Residents"
+            className="resident-sidebar-section"
+            open={openSidebarPanels.residents}
+            onToggle={() => toggleSidebarPanel("residents")}
+            summary={
+              <span className="sidebar-count">{latestStates.length}</span>
+            }
+          >
+            <p className="sidebar-section-hint">
+              Click to inspect cognitive state. Hover to preview the current
+              action.
+            </p>
+            <div className="dock-roster-items runtime-roster-items">
+              {latestStates.map((p) => {
+                const summary = summarizeState(p.state);
+                const isHovered =
+                  hoverTarget?.persona.underscore === p.underscore;
+
+                return (
+                  <div
+                    key={p.underscore}
+                    className={`dock-persona-card ${isHovered ? "active" : ""}`}
+                    onMouseEnter={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      if (hideTimerRef.current) {
+                        window.clearTimeout(hideTimerRef.current);
+                        hideTimerRef.current = null;
+                      }
+                      setHoverTarget({
+                        persona: p,
+                        top: rect.top,
+                        centerX: rect.left + rect.width / 2,
+                      });
+                    }}
+                    onMouseLeave={() => {
+                      hideTimerRef.current = window.setTimeout(() => {
+                        setHoverTarget(null);
+                      }, 120);
+                    }}
+                    onClick={() => setSelectedPersona(p.underscore)}
+                    title="Hover for details, click for cognitive state"
+                  >
+                    <div className="dock-avatar-wrap">
+                      <img
+                        src={p.avatar}
+                        alt={p.original}
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).src =
+                            "/static/img/atlas.png";
+                        }}
+                      />
+                      <span className="dock-initials">{p.initial}</span>
+                    </div>
+                    <div className="dock-persona-info">
+                      <span className="dock-persona-name">{p.original}</span>
+                      <span className="dock-persona-location">
+                        <Icon name="pin" size={12} />
+                        {summary.location !== "Location not reported yet"
+                          ? summary.location
+                          : "In town"}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </CollapsibleSidebarSection>
+
+          <CollapsibleSidebarSection
+            sectionId="live-activity"
+            kicker="Activity"
+            title="World activity"
+            open={openSidebarPanels.activity}
+            onToggle={() => toggleSidebarPanel("activity")}
+            summary={
+              <span className="sidebar-count">{recentActivity.length}</span>
+            }
+          >
+            <div className="sidebar-feed">
+              {recentActivity.length ? (
+                recentActivity.map(({ persona, summary }) => (
+                  <article
+                    className="sidebar-feed-row sidebar-feed-note"
+                    key={persona.underscore}
+                  >
+                    <img src={persona.avatar} alt="" />
+                    <span>
+                      <strong>{persona.original}</strong>
+                      <small>{summary.action}</small>
+                      <em>
+                        <Icon name="pin" size={11} /> {summary.location}
+                      </em>
+                    </span>
+                  </article>
+                ))
+              ) : (
+                <p className="sidebar-empty">
+                  Waiting for the first resident activity update.
+                </p>
+              )}
+            </div>
+          </CollapsibleSidebarSection>
+
+          <CollapsibleSidebarSection
+            sectionId="live-conversations"
+            kicker="Conversation"
+            title="Current conversations"
+            open={openSidebarPanels.conversations}
+            onToggle={() => toggleSidebarPanel("conversations")}
+            summary={
+              <span className="sidebar-count">
+                {activeConversations.length}
+              </span>
+            }
+          >
+            <div className="sidebar-feed">
+              {activeConversations.length ? (
+                activeConversations.map(({ persona, summary }) => (
+                  <article
+                    className="sidebar-feed-row sidebar-feed-note"
+                    key={persona.underscore}
+                  >
+                    <img src={persona.avatar} alt="" />
+                    <span>
+                      <strong>{persona.original}</strong>
+                      <small>{summary.chatText}</small>
+                    </span>
+                  </article>
+                ))
+              ) : (
+                <p className="sidebar-empty">
+                  No active conversations right now.
+                </p>
+              )}
+            </div>
+          </CollapsibleSidebarSection>
+        </aside>
+      </div>
 
       {hoverTarget && (
         <div
@@ -258,7 +434,10 @@ export default function HomePage() {
           style={{
             position: "fixed",
             bottom: window.innerHeight - hoverTarget.top + 10,
-            left: Math.max(16, Math.min(window.innerWidth - 376, hoverTarget.centerX - 180)),
+            left: Math.max(
+              16,
+              Math.min(window.innerWidth - 376, hoverTarget.centerX - 180),
+            ),
             zIndex: 9999,
           }}
           onMouseEnter={() => {
@@ -280,12 +459,15 @@ export default function HomePage() {
                     src={hoverTarget.persona.avatar}
                     alt={hoverTarget.persona.original}
                     onError={(e) => {
-                      (e.target as HTMLImageElement).src = "/static/img/atlas.png";
+                      (e.target as HTMLImageElement).src =
+                        "/static/img/atlas.png";
                     }}
                   />
                   <div>
                     <h4>{hoverTarget.persona.original}</h4>
-                    <span className="popover-badge">{hoverTarget.persona.initial}</span>
+                    <span className="popover-badge">
+                      {hoverTarget.persona.initial}
+                    </span>
                   </div>
                   <button
                     type="button"
@@ -305,7 +487,9 @@ export default function HomePage() {
                   </div>
                   <div className="popover-field">
                     <span className="field-label">Location</span>
-                    <p className="field-value location-value">{summary.location}</p>
+                    <p className="field-value location-value">
+                      {summary.location}
+                    </p>
                   </div>
                   <div className="popover-field">
                     <span className="field-label">Conversation</span>

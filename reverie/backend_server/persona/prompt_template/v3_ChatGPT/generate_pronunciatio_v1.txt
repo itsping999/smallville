@@ -1,10 +1,10 @@
 generate_pronunciatio_v1.txt
 
-Variables: 
+Variables:
 !<INPUT 0>! -- Action description
 
 <commentblockmarker>###</commentblockmarker>
-Convert an action description to an emoji (important: use two or less emojis).
+Convert an action description to a short plain-text action label of three words or fewer. Use plain English letters only. Do not use symbols, pictographs, or quotation marks.
 
 Action description: !<INPUT 0>!
-Emoji:
+Label:

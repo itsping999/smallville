@@ -120,7 +120,7 @@ class Scratch:
     # <description> is a string description of the action. 
     self.act_description = None
     # <pronunciatio> is the descriptive expression of the self.description. 
-    # Currently, it is implemented as emojis. 
+    # It is a short plain-text action label.
     self.act_pronunciatio = None
     # <event_form> represents the event triple that the persona is currently 
     # engaged in. 
@@ -129,7 +129,7 @@ class Scratch:
     # <obj_description> is a string description of the object action. 
     self.act_obj_description = None
     # <obj_pronunciatio> is the descriptive expression of the object action. 
-    # Currently, it is implemented as emojis. 
+    # It is a short plain-text action label.
     self.act_obj_pronunciatio = None
     # <obj_event_form> represents the event triple that the action object is  
     # currently engaged in. 
